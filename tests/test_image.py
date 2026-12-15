@@ -18,9 +18,9 @@ def _pixels(data):
 
 
 @pytest.mark.parametrize("fmt,ext", [("PNG", "png"), ("BMP", "bmp")])
-def test_roundtrip_keeps_format(fmt, ext):
+def test_roundtrip_in_requested_format(fmt, ext):
     cover = make_image(fmt=fmt)
-    r = engine.hide(cover, MSG, "pw")
+    r = engine.hide(cover, MSG, "pw", ext)
     assert r.extension == ext
     assert Image.open(io.BytesIO(r.data)).format == fmt
     assert engine.extract(r.data, "pw").message == MSG
@@ -63,10 +63,10 @@ def test_grayscale_and_palette_are_converted(mode):
     assert engine.extract(r.data, "pw").message == MSG
 
 
-def test_jpeg_cover_becomes_png():
+def test_jpeg_cover_stays_jpeg():
     cover = make_image(fmt="JPEG")
     r = engine.hide(cover, MSG, "pw")
-    assert r.extension == "png" and r.notes
+    assert r.extension == "jpg"
     assert engine.extract(r.data, "pw").message == MSG
 
 

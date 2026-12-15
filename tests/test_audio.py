@@ -22,14 +22,14 @@ def _params(data):
 def test_roundtrip_all_pcm_layouts(channels, sampwidth):
     cover = make_wav(channels=channels, sampwidth=sampwidth)
     r = engine.hide(cover, MSG, "pw")
-    assert r.kind == "audio" and r.extension == "wav"
+    assert r.kind == "audio" and r.extension == ("wav" if sampwidth == 4 else "flac")
     assert engine.extract(r.data, "pw").message == MSG
 
 
 @pytest.mark.parametrize("sampwidth", [1, 2, 3, 4])
 def test_format_preserved_and_only_lsb_changes(sampwidth):
     cover = make_wav(sampwidth=sampwidth)
-    r = engine.hide(cover, MSG, "pw")
+    r = engine.hide(cover, MSG, "pw", "wav")
     (p0, f0), (p1, f1) = _params(cover), _params(r.data)
     assert p0 == p1 and len(f0) == len(f1)
     a, b = np.frombuffer(f0, np.uint8), np.frombuffer(f1, np.uint8)

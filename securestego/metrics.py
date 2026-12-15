@@ -7,7 +7,7 @@ import math
 import numpy as np
 from PIL import Image
 
-from .carriers import Carrier, ImageCarrier, load_carrier
+from .carriers import Carrier, load_carrier
 
 
 def compare(original: Carrier, stego: Carrier) -> dict:
@@ -30,11 +30,9 @@ def compare(original: Carrier, stego: Carrier) -> dict:
 def difference_image(original_bytes: bytes, stego_bytes: bytes) -> bytes:
     """PNG that is white wherever a pixel differs between the two images, black elsewhere."""
     a, b = load_carrier(original_bytes), load_carrier(stego_bytes)
-    if not (isinstance(a, ImageCarrier) and isinstance(b, ImageCarrier)):
+    if not (a.kind == b.kind == "image"):
         raise ValueError("difference_image needs two images")
-    pa = a.buf.reshape(a.height, a.width, a.channels)[..., :3]
-    pb = b.buf.reshape(b.height, b.width, b.channels)[..., :3]
-    mask = (pa != pb).any(axis=2).astype(np.uint8) * 255
+    mask = (a.rgb() != b.rgb()).any(axis=2).astype(np.uint8) * 255
     out = io.BytesIO()
     Image.fromarray(mask, "L").save(out, format="PNG")
     return out.getvalue()

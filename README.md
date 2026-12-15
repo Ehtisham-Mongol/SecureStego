@@ -1,6 +1,6 @@
 # SecureStego
 
-**Encrypted multi-media steganography suite.** Encrypt a secret message with AES-256-GCM, then hide it inside a PNG/BMP image or a WAV audio file. The carrier looks and sounds unchanged, and only someone with the passphrase can recover the message.
+**Encrypted multi-media steganography suite.** Encrypt a secret message with AES-256-GCM, then hide it inside an image (PNG, BMP, JPEG) or an audio file (WAV, FLAC). The carrier looks and sounds unchanged, and only someone with the passphrase can recover the message.
 
 Built for the Information Security course (BSCS, 7th semester) at Riphah International University, Islamabad.
 
@@ -19,13 +19,15 @@ SecureStego encrypts first and conceals second, so you get confidentiality and c
 
 - AES-256-GCM encryption with a key derived from your passphrase (PBKDF2-HMAC-SHA256, 600,000 rounds, random salt)
 - LSB embedding in **PNG, BMP** (red/green/blue values, alpha untouched) and **WAV** (8, 16, 24 and 32-bit PCM, mono or stereo)
+- JPEG covers stay JPEG: bits are hidden in the DCT coefficients, so the file keeps roughly its original size
+- Compressed output that keeps every hidden bit: lossless WebP for PNG/BMP, FLAC for WAV
 - Two integrity layers: the GCM authentication tag and an embedded SHA-256 hash of the message
 - Keyed scatter: the encrypted bits are spread across the whole file in an order only the passphrase can reproduce
 - Self-test on every hide: the finished file is read back and decrypted before you receive it
 - Streamlit web interface with original-vs-stego comparison, quality metrics (PSNR, share of values changed), a map of changed pixels, and a live capacity meter
 - Command-line interface for scripting
 - Full Unicode support, including Urdu and emoji
-- 51 automated tests
+- 69 automated tests
 
 ## Quick start
 
@@ -59,7 +61,7 @@ To try it immediately, open the **Extract** tab, upload `samples/demo_stego.png`
 
 ## Using the app
 
-**Hide:** upload an image or WAV, type the message, set a passphrase, and click *Encrypt and hide*. Download the stego file.
+**Hide:** upload an image or audio file, type the message, set a passphrase, and click *Encrypt and hide*. Download the stego file.
 
 **Extract:** upload the stego file, enter the passphrase, and click *Extract and verify*. The message is shown only if both integrity checks pass.
 
@@ -71,7 +73,7 @@ python -m securestego hide -c samples/cover_landscape.png -m "meet at 9" -o secr
 python -m securestego extract -s secret.png
 ```
 
-If you leave out `-p`, the passphrase is prompted securely. Use `-f message.txt` to read the secret from a file. The output extension must match the carrier (`.png`, `.bmp` or `.wav`).
+If you leave out `-p`, the passphrase is prompted securely. Use `-f message.txt` to read the secret from a file. Without `-o`, the most compact format is used. With `-o`, the extension picks the format: `.webp`, `.png` or `.bmp` for PNG/BMP covers, `.jpg` for JPEG covers, and `.flac` or `.wav` for audio.
 
 ## How it works
 
@@ -81,7 +83,8 @@ If you leave out `-p`, the passphrase is prompted securely. Use `-f message.txt`
 2. AES-256-GCM encrypts `SHA-256(message) || message` with a random 12-byte nonce.
 3. A 38-byte header (format marker, version, salt, nonce, length) is written to the first least-significant bits, in order.
 4. The encrypted body is written to the remaining least-significant bits, in a pseudo-random order derived from the key.
-5. The output file is read back and decrypted as a self-test.
+5. The file is compressed losslessly (WebP, FLAC, or the original JPEG coding).
+6. The output file is read back and decrypted as a self-test.
 
 **Extract**
 
@@ -90,7 +93,7 @@ If you leave out `-p`, the passphrase is prompted securely. Use `-f message.txt`
 3. Recompute SHA-256 and compare it with the embedded hash.
 4. Show the message only if everything matches.
 
-Each pixel value or audio sample changes by at most one step. On the bundled landscape image, a short message gives a PSNR of about 83 dB, far beyond what the eye can notice.
+Each pixel value or audio sample changes by at most one step (in a JPEG, each DCT coefficient does). On the bundled landscape image, a short message gives a PSNR of about 83 dB, far beyond what the eye can notice.
 
 ### Design choices
 
@@ -107,7 +110,9 @@ This is a learning-grade tool. Be honest about what it does not do:
 - **It does not defeat steganalysis.** Statistical tools can flag LSB embedding, and the header marker identifies SecureStego files. The encryption still keeps the content confidential.
 - **Security depends on the passphrase.** Use a long one.
 - **Text messages only.** Video steganography and detecting third-party stego files are out of scope.
-- JPEG covers are accepted, but the output is always PNG, and 8-bit conversion is applied to palette and grayscale images.
+- JPEG covers hold much less text than PNG covers of the same dimensions. CMYK JPEGs are converted to a lossless image, which is larger.
+- Palette and grayscale PNG/BMP images are converted to RGB, so their output can be larger than the original.
+- 32-bit WAV does not fit in FLAC and stays an uncompressed WAV.
 
 ## Tests
 
@@ -126,7 +131,7 @@ securestego/
   crypto.py               AES-256-GCM, PBKDF2, SHA-256 layer
   container.py            header format
   bits.py                 bit conversion and keyed slot selection
-  carriers.py             image and WAV carriers (read/write LSBs)
+  carriers.py             image, JPEG and audio carriers (read/write LSBs)
   engine.py               hide / extract operations
   metrics.py              PSNR and changed-pixel map
   cli.py                  command-line interface
@@ -137,7 +142,7 @@ samples/                  demo cover images, audio, and one stego image
 
 ## Tech stack
 
-Python 3, PyCryptodome (AES-GCM), Pillow (images), the standard `wave` module (audio), `hashlib` (SHA-256, PBKDF2), NumPy (fast bit handling), Streamlit (interface), pytest.
+Python 3, PyCryptodome (AES-GCM), Pillow (images), jpeglib (JPEG coefficients), the standard `wave` module and soundfile (audio), `hashlib` (SHA-256, PBKDF2), NumPy (fast bit handling), Streamlit (interface), pytest.
 
 ## Authors
 

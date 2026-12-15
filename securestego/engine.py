@@ -56,7 +56,9 @@ def capacity_info(carrier_bytes: bytes) -> CapacityInfo:
     return CapacityInfo(c.kind, c.describe(), c.capacity, _max_message_bytes(c), list(c.notes))
 
 
-def hide(carrier_bytes: bytes, message: str, passphrase: str) -> HideResult:
+def hide(carrier_bytes: bytes, message: str, passphrase: str,
+         output_ext: str | None = None) -> HideResult:
+    """Hide a message. `output_ext` forces a format; by default the most compact one is used."""
     if not message:
         raise StegoError("Enter a message to hide.")
     if not passphrase:
@@ -82,7 +84,7 @@ def hide(carrier_bytes: bytes, message: str, passphrase: str) -> HideResult:
     slots = scatter_slots(crypto.scatter_seed(key), HEADER_BITS, stego.capacity, body_len * 8)
     stego.write(slots, bytes_to_bits(body))
 
-    out = stego.export()
+    out = stego.export(output_ext)
     check = extract(out.data, passphrase)          # end-to-end self-test of the finished file
     if check.message != message:
         raise StegoError("Internal self-check failed; the output was discarded.")

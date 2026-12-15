@@ -11,8 +11,8 @@ from securestego.metrics import difference_image
 
 st.set_page_config(page_title="SecureStego", layout="wide")
 
-CARRIER_TYPES = ["png", "bmp", "jpg", "jpeg", "wav"]
-STEGO_TYPES = ["png", "bmp", "wav"]
+CARRIER_TYPES = ["png", "bmp", "jpg", "jpeg", "wav", "flac"]
+STEGO_TYPES = ["webp", "jpg", "jpeg", "flac", "png", "bmp", "wav"]
 
 
 @st.cache_data(show_spinner=False)
@@ -43,7 +43,7 @@ with tab_hide:
     left, right = st.columns(2, gap="large")
 
     with left:
-        cover = st.file_uploader("Carrier file (image or WAV audio)", type=CARRIER_TYPES, key="cover")
+        cover = st.file_uploader("Carrier file (image, WAV or FLAC audio)", type=CARRIER_TYPES, key="cover")
         message = st.text_area("Secret message", height=150, key="message")
         pw1 = st.text_input("Passphrase", type="password", key="pw1")
         pw2 = st.text_input("Confirm passphrase", type="password", key="pw2")
@@ -73,7 +73,7 @@ with tab_hide:
             for note in info.notes:
                 st.info(note)
         else:
-            st.info("Upload a PNG, BMP or WAV file to see how much text it can hold.")
+            st.info("Upload a PNG, BMP, JPEG, WAV or FLAC file to see how much text it can hold.")
 
     ready = bool(info and message and pw1)
     if st.button("Encrypt and hide", type="primary", disabled=not ready):
@@ -121,17 +121,22 @@ with tab_hide:
             mime=res.mime,
             type="primary",
         )
+        before, after = len(out["original"]), len(res.data)
+        st.caption(
+            f"File size: {before / 1024:,.1f} KB → {after / 1024:,.1f} KB "
+            f"({100 * (after - before) / before:+.1f}%), saved as {res.extension.upper()}"
+        )
         st.caption(f"SHA-256 of the message: `{res.sha256}`")
 
         if res.kind == "image":
             with st.expander("Show exactly which pixels changed"):
                 st.image(difference_image(out["original"], res.data))
-                st.caption("White = at least one colour value moved by 1. Everything else is untouched.")
+                st.caption("White = at least one colour value changed. In a JPEG, one hidden bit slightly shifts a whole 8 x 8 block (16 x 16 for colour).")
         st.caption("Send the stego file as-is. Re-saving, compressing, resizing or sharing through apps that recompress (JPEG, MP3, most chat apps) destroys the message.")
 
 # ------------------------------------------------------------------ EXTRACT
 with tab_extract:
-    stego = st.file_uploader("Stego file (PNG, BMP or WAV)", type=STEGO_TYPES, key="stego")
+    stego = st.file_uploader("Stego file (the one you downloaded from the Hide tab)", type=STEGO_TYPES, key="stego")
     pw_ex = st.text_input("Passphrase", type="password", key="pw_ex")
 
     if st.button("Extract and verify", type="primary", disabled=not (stego and pw_ex)):
@@ -160,7 +165,8 @@ with tab_about:
 2. The message is prefixed with its **SHA-256** hash and encrypted with **AES-256-GCM**.
 3. The result is turned into bits.
 4. A 38-byte header (format marker, salt, nonce, length) goes into the first least-significant bits. The encrypted body is **scattered** across the rest of the file in an order only the passphrase can reproduce.
-5. The finished file is read back and decrypted as a self-test before you get it.
+5. The file is compressed **losslessly** (WebP for PNG/BMP, FLAC for WAV; a JPEG stays a JPEG), so no hidden bit is lost.
+6. The finished file is read back and decrypted as a self-test before you get it.
 """
         )
     with s2:
@@ -179,6 +185,7 @@ with tab_about:
     st.markdown(
         """
 - **Image:** the lowest bit of each red, green and blue value (alpha is never touched). Each value changes by at most 1 out of 255.
+- **JPEG image:** the lowest bit of the compressed (DCT) coefficients that are not 0 or 1. The file stays a JPEG of about the same size, but holds less text than a PNG.
 - **Audio:** the lowest bit of each PCM sample (8, 16, 24 or 32-bit, mono or stereo). Each sample changes by at most one step.
 """
     )

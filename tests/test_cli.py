@@ -6,7 +6,7 @@ def test_cli_roundtrip_image(tmp_path, capsys):
     cover = tmp_path / "cover.png"
     cover.write_bytes(make_image())
     assert main(["hide", "-c", str(cover), "-m", "cli secret", "-p", "pw"]) == 0
-    stego = tmp_path / "cover_stego.png"
+    stego = tmp_path / "cover_stego.webp"
     assert stego.exists()
     capsys.readouterr()
     assert main(["extract", "-s", str(stego), "-p", "pw"]) == 0
